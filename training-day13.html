@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Day 13: Down Stay Training</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: #f5f5f5; color: #1a1a1a; min-height: 100vh; }
+    header { background: #2d6a4f; color: white; padding: 16px 20px; position: sticky; top: 0; z-index: 10; box-shadow: 0 2px 8px rgba(0,0,0,0.2); }
+    header h1 { font-size: 18px; font-weight: 700; letter-spacing: 0.3px; }
+    .progress-bar-wrap { margin-top: 10px; background: rgba(255,255,255,0.25); border-radius: 999px; height: 6px; overflow: hidden; }
+    .progress-bar { height: 100%; background: #b7e4c7; border-radius: 999px; transition: width 0.3s ease; }
+    .progress-label { font-size: 12px; opacity: 0.85; margin-top: 5px; }
+    .complete-banner { display: none; background: #1b4332; color: #b7e4c7; text-align: center; padding: 14px 20px; font-size: 15px; font-weight: 600; gap: 8px; align-items: center; justify-content: center; }
+    .complete-banner.visible { display: flex; }
+    .table-wrap { padding: 16px; }
+    table { width: 100%; border-collapse: collapse; background: white; border-radius: 12px; overflow: hidden; box-shadow: 0 1px 4px rgba(0,0,0,0.08); }
+    thead th { background: #2d6a4f; color: white; padding: 12px 10px; font-size: 13px; font-weight: 600; text-align: center; }
+    thead th:first-child { text-align: left; padding-left: 16px; }
+    tbody tr { border-bottom: 1px solid #f0f0f0; }
+    tbody tr:last-child { border-bottom: none; }
+    tbody tr:nth-child(even) { background: #f9f9f9; }
+    tbody tr.loc1-checked { background: #fff9c4 !important; }
+    tbody tr.all-checked { background: #d8f3dc !important; }
+    td { padding: 13px 10px; font-size: 14px; vertical-align: middle; }
+    td:first-child { padding-left: 16px; line-height: 1.4; }
+    td.check-cell { text-align: center; width: 64px; }
+    .check-cell label { display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; cursor: pointer; }
+    .check-cell input[type="checkbox"] { appearance: none; -webkit-appearance: none; width: 26px; height: 26px; border: 2px solid #aaa; border-radius: 6px; background: white; cursor: pointer; transition: background 0.15s, border-color 0.15s; flex-shrink: 0; position: relative; }
+    .check-cell input[type="checkbox"]:checked { background: #2d6a4f; border-color: #2d6a4f; }
+    .check-cell input[type="checkbox"]:checked::after { content: ''; position: absolute; left: 6px; top: 3px; width: 10px; height: 6px; border-left: 2.5px solid white; border-bottom: 2.5px solid white; transform: rotate(-45deg); }
+    .check-cell input[type="checkbox"]:disabled { border-color: #ddd; background: #f0f0f0; cursor: not-allowed; opacity: 0.4; }
+    .check-cell label:has(input:disabled) { cursor: not-allowed; }
+    .share-section { padding: 0 16px 32px; display: flex; flex-direction: column; gap: 10px; }
+    button { width: 100%; padding: 15px; border: none; border-radius: 10px; font-size: 15px; font-weight: 600; cursor: pointer; transition: opacity 0.15s; }
+    button:active { opacity: 0.75; }
+    .btn-share { background: #2d6a4f; color: white; }
+    .btn-reset { background: #f0f0f0; color: #555; }
+    .btn-nav { background: #1a3c5e; color: white; }
+    .btn-back { background: #f0f0f0; color: #555; }
+    .copy-toast { display: none; background: #1b4332; color: #b7e4c7; text-align: center; padding: 10px; border-radius: 8px; font-size: 14px; }
+    .copy-toast.visible { display: block; }
+    .loc1-stamp { display: none; margin: 0 16px 12px; background: #fffde7; border: 1px solid #f9d71c; border-radius: 10px; padding: 10px 14px; font-size: 13px; font-weight: 500; color: #7a5f00; text-align: center; }
+  
+    .task-cell { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+    .task-cell > span { flex: 1; min-width: 0; }
+    .timer-btn { width: auto; flex-shrink: 0; min-width: 72px; min-height: 36px; padding: 6px 12px; border-radius: 999px; border: 1.5px solid #2d6a4f; background: white; color: #2d6a4f; font-size: 13px; font-weight: 700; font-variant-numeric: tabular-nums; }
+    .timer-btn.running { background: #2d6a4f; color: white; }
+    .timer-btn.done { background: #d8f3dc; border-color: #2d6a4f; color: #1b4332; }
+  </style>
+</head>
+<body>
+<header>
+  <h1>Day 13: Down Stay Training</h1>
+  <div class="progress-bar-wrap"><div class="progress-bar" id="progressBar"></div></div>
+  <div class="progress-label" id="progressLabel">0 of 56 checked</div>
+</header>
+<div class="complete-banner" id="completeBanner">✅ All tasks complete — great session!</div>
+<div class="table-wrap">
+  <table>
+    <thead><tr><th>Task</th><th>Loc 1</th><th>Loc 2</th></tr></thead>
+    <tbody id="taskBody"></tbody>
+  </table>
+</div>
+<div class="loc1-stamp" id="loc1Stamp"></div>
+
+<div class="share-section">
+  <button class="btn-share" onclick="copyShareLink()">Copy Share Link</button>
+  <button class="btn-reset" onclick="resetAll()">Reset All</button>
+  <button class="btn-nav" onclick="navWithDog('training-day12.html')">← Day 12</button>
+  <button class="btn-nav" onclick="navWithDog('training-day14.html')">Day 14 →</button>
+  <button class="btn-back" onclick="window.location.href='index.html'">← Change Dog</button>
+  <div class="copy-toast" id="copyToast">Link copied to clipboard!</div>
+</div>
+<script>
+  const TASKS = [
+    "Down for 5 seconds",
+    "Down for 15 seconds while you hum",
+    "Down for 15 seconds while you clap your hands and hum",
+    "Down while you disappear from view for 20 seconds and return",
+    "Down while you disappear from view for 25 seconds and return",
+    "Down for 5 seconds while you sit down in a chair near the dog",
+    "Down while you disappear from view for 10 seconds, sit down in a chair for 5 seconds, and return",
+    "Down for 5 seconds",
+    "Down for 10 seconds",
+    "Down while you disappear from view, knock quickly but softly on the wall, and return",
+    "Down for 5 seconds",
+    "Down while you disappear from view for 10 seconds, knock softly on the wall, and return",
+    "Down for 30 seconds",
+    "Down while you disappear from view, ring the doorbell, and immediately return",
+    "Down while you disappear from view, ring the doorbell, wait 2 seconds, and return",
+    "Down for 30 seconds",
+    "Down while you disappear from view, say \"hello,\" wait 5 seconds, and return",
+    "Down while you disappear from view, knock or ring the doorbell, say \"hello,\" wait 5 seconds, and return",
+    "Down for 30 seconds",
+    "Down while you disappear from view, say \"hello,\" wait 5 seconds, and return",
+    "Down while you disappear from view, knock or ring the doorbell, say \"hello,\" wait 5 seconds, and return",
+    "Down for 20 seconds while you hum",
+    "Down for 15 seconds while you clap your hands",
+    "Down for 5 seconds",
+    "Down while you jog around the dog",
+    "Down for 10 seconds while you clap your hands and hum",
+    "Down for 5 seconds while you jog in place",
+    "Down while you jog around the dog, humming",
+  ];
+  let state = new Array(TASKS.length * 2).fill(false);
+  let loc1Timestamp = null;
+  function stateToParam() { return btoa(state.map(v => v ? '1' : '0').join('')); }
+  function paramToState(p) { try { const b = atob(p); if (b.length !== TASKS.length * 2) return false; state = b.split('').map(c => c === '1'); return true; } catch { return false; } }
+  // ── Timers: any task that mentions "N seconds" gets a start button ──
+  function parseSeconds(task) {
+    const m = task.match(/(\d+)\s*seconds?/g);
+    return m ? m.reduce((sum, x) => sum + parseInt(x, 10), 0) : 0;
+  }
+
+  let activeTimer = null;
+
+  function resetTimerBtn(t) {
+    clearInterval(t.iv);
+    clearTimeout(t.btn._to);
+    t.btn.classList.remove('running', 'done');
+    t.btn.textContent = '\u25B6 ' + t.secs + 's';
+  }
+
+  function toggleTimer(btn, secs) {
+    if (activeTimer && activeTimer.btn === btn) { resetTimerBtn(activeTimer); activeTimer = null; return; }
+    if (activeTimer) resetTimerBtn(activeTimer);
+    clearTimeout(btn._to);
+    const t = { btn, secs, end: Date.now() + secs * 1000, iv: null };
+    activeTimer = t;
+    btn.classList.remove('done');
+    btn.classList.add('running');
+    const tick = () => {
+      const left = Math.ceil((t.end - Date.now()) / 1000);
+      if (left <= 0) {
+        clearInterval(t.iv);
+        if (activeTimer === t) activeTimer = null;
+        btn.classList.remove('running');
+        btn.classList.add('done');
+        btn.textContent = '\u2713 Done';
+        if (navigator.vibrate) navigator.vibrate(200);
+        btn._to = setTimeout(() => { btn.classList.remove('done'); btn.textContent = '\u25B6 ' + secs + 's'; }, 3000);
+        return;
+      }
+      btn.textContent = left + 's';
+    };
+    tick();
+    t.iv = setInterval(tick, 200);
+  }
+
+  function buildTaskCell(td, task) {
+    const secs = parseSeconds(task);
+    if (!secs) { td.textContent = task; return; }
+    const wrap = document.createElement('div');
+    wrap.className = 'task-cell';
+    const label = document.createElement('span');
+    label.textContent = task;
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'timer-btn';
+    btn.textContent = '\u25B6 ' + secs + 's';
+    btn.setAttribute('aria-label', 'Start ' + secs + ' second timer');
+    btn.addEventListener('click', () => toggleTimer(btn, secs));
+    wrap.appendChild(label);
+    wrap.appendChild(btn);
+    td.appendChild(wrap);
+  }
+
+  function buildTable() {
+    const tbody = document.getElementById('taskBody'); tbody.innerHTML = '';
+    TASKS.forEach((task, i) => {
+      const tr = document.createElement('tr'); tr.id = `row-${i}`;
+      const tdTask = document.createElement('td'); buildTaskCell(tdTask, task);
+      const tdLoc1 = document.createElement('td'); tdLoc1.className = 'check-cell'; tdLoc1.innerHTML = `<label><input type="checkbox" id="c${i}_0" data-i="${i}" data-loc="0"></label>`;
+      const tdLoc2 = document.createElement('td'); tdLoc2.className = 'check-cell'; tdLoc2.innerHTML = `<label><input type="checkbox" id="c${i}_1" data-i="${i}" data-loc="1"></label>`;
+      tr.appendChild(tdTask); tr.appendChild(tdLoc1); tr.appendChild(tdLoc2); tbody.appendChild(tr);
+      [tdLoc1, tdLoc2].forEach(td => td.querySelector('input').addEventListener('change', onCheck));
+    });
+  }
+  function applyState() { TASKS.forEach((_, i) => { [0,1].forEach(l => { const cb = document.getElementById(`c${i}_${l}`); if (cb) cb.checked = state[i*2+l]; }); updateRowStyle(i); }); updateProgress(); updateLoc2State(); }
+  function onCheck(e) { const i = parseInt(e.target.dataset.i), l = parseInt(e.target.dataset.loc); state[i*2+l] = e.target.checked; updateRowStyle(i); updateProgress(); updateLoc2State(); pushState(); }
+  function updateRowStyle(i) { const row = document.getElementById(`row-${i}`), l1 = state[i*2], l2 = state[i*2+1]; row.classList.toggle('all-checked', l1 && l2); row.classList.toggle('loc1-checked', l1 && !l2); }
+  function updateLoc2State() {
+    const allLoc1 = TASKS.every((_, i) => state[i*2]);
+    TASKS.forEach((_, i) => { const cb = document.getElementById(`c${i}_1`); if (cb) cb.disabled = !allLoc1; });
+    if (allLoc1 && !loc1Timestamp) { loc1Timestamp = new Date().toISOString(); pushState(); }
+    else if (!allLoc1 && loc1Timestamp) { loc1Timestamp = null; const url = new URL(window.location.href); url.searchParams.delete('t1'); window.history.replaceState(null, '', url.toString()); }
+    updateStampDisplay();
+  }
+  function updateStampDisplay() {
+    const el = document.getElementById('loc1Stamp'); if (!el) return;
+    if (loc1Timestamp) { const d = new Date(loc1Timestamp); el.textContent = '📍 Location 1 completed: ' + d.toLocaleDateString('en-US', {month:'long',day:'numeric',year:'numeric'}) + ' at ' + d.toLocaleTimeString('en-US', {hour:'numeric',minute:'2-digit'}); el.style.display = 'block'; }
+    else { el.style.display = 'none'; }
+  }
+  function updateProgress() { const checked = state.filter(Boolean).length, total = state.length; document.getElementById('progressBar').style.width = (total > 0 ? checked/total*100 : 0).toFixed(0)+'%'; document.getElementById('progressLabel').textContent = `${checked} of ${total} checked`; document.getElementById('completeBanner').classList.toggle('visible', checked === total); }
+  function pushState() {
+    const url = new URL(window.location.href);
+    url.searchParams.set('s', stateToParam());
+    if (loc1Timestamp) url.searchParams.set('t1', loc1Timestamp); else url.searchParams.delete('t1');
+    window.history.replaceState(null, '', url.toString());
+    try { localStorage.setItem(storageKey, JSON.stringify({ s: stateToParam(), t1: loc1Timestamp })); } catch (e) {}
+  }
+  function copyShareLink() { pushState(); navigator.clipboard.writeText(window.location.href).then(() => { const t = document.getElementById('copyToast'); t.classList.add('visible'); setTimeout(() => t.classList.remove('visible'), 2500); }); }
+  function resetAll() { if (!confirm('Reset all checkmarks?')) return; state = new Array(TASKS.length * 2).fill(false); applyState(); const url = new URL(window.location.href); url.searchParams.delete('s'); window.history.replaceState(null, '', url.toString());   try { localStorage.removeItem(storageKey); } catch (e) {}
+  }
+  const params = new URLSearchParams(window.location.search); if (params.has('s')) paramToState(params.get('s')); if (params.has('t1')) loc1Timestamp = params.get('t1');
+  const dogParam = params.get('dog') || '';
+  if (dogParam) { const h1 = document.querySelector('header h1'); h1.textContent = dogParam.charAt(0).toUpperCase() + dogParam.slice(1) + ': ' + h1.textContent; }
+  function navWithDog(page) { window.location.href = dogParam ? page + '?dog=' + dogParam : page; }
+  // Saved progress, per dog + day. A shared link (?s=...) takes priority.
+  const dayNum = (location.pathname.match(/training-day(\d+)/) || [])[1] || '0';
+  const storageKey = 'relax-' + (dogParam || 'default') + '-day' + dayNum;
+  if (!params.has('s')) {
+    try {
+      const saved = JSON.parse(localStorage.getItem(storageKey) || 'null');
+      if (saved && saved.s && paramToState(saved.s)) { loc1Timestamp = saved.t1 || null; pushState(); }
+    } catch (e) {}
+  }
+  buildTable(); applyState();
+</script>
+</body>
+</html>
