@@ -361,6 +361,34 @@
 
   let activeTimer = null;
 
+  // ── Ding ──
+  let audioCtx = null;
+
+  // Must be called from a tap, or iPhones keep the audio muted
+  function unlockAudio() {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return;
+    if (!audioCtx) audioCtx = new AC();
+    if (audioCtx.state !== 'running') audioCtx.resume();
+  }
+
+  function playDing() {
+    if (!audioCtx) return;
+    const now = audioCtx.currentTime;
+    [[1318.5, 0.5], [2637, 0.15]].forEach(([freq, vol]) => {
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = 'sine';
+      osc.frequency.value = freq;
+      gain.gain.setValueAtTime(0.0001, now);
+      gain.gain.exponentialRampToValueAtTime(vol, now + 0.01);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + 1.2);
+      osc.connect(gain).connect(audioCtx.destination);
+      osc.start(now);
+      osc.stop(now + 1.25);
+    });
+  }
+
   function resetTimerBtn(t) {
     clearInterval(t.iv);
     clearTimeout(t.btn._to);
@@ -372,6 +400,7 @@
     if (activeTimer && activeTimer.btn === btn) { resetTimerBtn(activeTimer); activeTimer = null; return; }
     if (activeTimer) resetTimerBtn(activeTimer);
     clearTimeout(btn._to);
+    unlockAudio();
     const t = { btn, secs, end: Date.now() + secs * 1000, iv: null };
     activeTimer = t;
     btn.classList.remove('done');
@@ -384,6 +413,7 @@
         btn.classList.remove('running');
         btn.classList.add('done');
         btn.textContent = '\u2713 Done';
+        playDing();
         if (navigator.vibrate) navigator.vibrate(200);
         btn._to = setTimeout(() => { btn.classList.remove('done'); btn.textContent = '\u25B6 ' + secs + 's'; }, 3000);
         return;
